@@ -1,0 +1,47 @@
+# Nel Noventix Systems
+
+Pi mainnet autopilot. Watches a wallet's claimable balances, claims each one the
+instant its unlock predicate clears, then forwards `(claimed - keep)` to a fixed
+destination.
+
+## Two modes
+
+**Browser** — `npm run dev`. The passphrase stays in the page, signing happens
+locally with WebCrypto. Only alive while the tab is open.
+
+**Headless** — `npm run headless`. Same engine, runs in Node with no browser.
+This is the only mode that is genuinely 24/7.
+
+**Served** — `npm start`. Builds the UI and serves it from Express, with the
+engine running server-side and the browser attached to it over SSE. The tab can
+close and the autopilot keeps going.
+
+**Vercel** — `npm run build` creates a static deployment in `dist`. Vercel runs
+the browser-mode UI. It cannot keep a wallet watcher process warm between
+requests, so use `npm start` on a persistent host or `npm run headless` for
+24/7 autopilot behavior.
+
+## Setup
+
+    npm install
+    cp .env.example .env      # fill in PI_PHRASE and DEST
+    npm run headless          # or: npm start
+
+## How the timing works
+
+- A local watcher loop runs every `TICK_MS` against cached unlock timestamps.
+  That is the millisecond layer. Browsers clamp nested timers to ~4 ms, so
+  anything below that is nominal.
+- Horizon is refreshed every `POLL_MS`. No browser can do 1000 HTTP round trips
+  per second.
+- Claim fires on the tick that crosses an unlock, is signed, and is submitted
+  immediately. Settlement waits for the next ledger close (~5 s) — a protocol
+  floor, not a code limit.
+
+## Safety notes
+
+- Unaudited. Run it against a small wallet before pointing it at a real balance.
+- Keep at least the base reserve on the wallet or claims fail `op_underfunded`.
+- `.env` holds a plaintext seed. Lock down file permissions.
+- If the direct Horizon call is blocked, `PROXY=true` relays through a CORS proxy.
+  Relays see your traffic but never your key.

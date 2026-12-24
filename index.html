@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nel Noventix Systems</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<div class="nnx">
+  <header class="top">
+    <div class="mark"><i></i></div>
+    <div class="brand"><h1>Nel Noventix Systems</h1><p>Pi autopilot · ledger console</p></div>
+    <div class="spacer"></div>
+    <span class="pill" id="netPill"><span class="dot"></span>offline</span>
+    <span class="pill" id="armPill"><span class="dot"></span>disarmed</span>
+    <span class="tick" id="uptime">00:00:00</span>
+  </header>
+
+  <div class="banner" id="banner"><b id="bannerT">Transport fault</b><div id="bannerM"></div></div>
+
+  <div class="wrap">
+    <aside>
+      <section class="card">
+        <h2>Wallet vault</h2>
+        <label class="fl" for="phrase">24-word passphrase</label>
+        <textarea id="phrase" spellcheck="false" autocomplete="off" placeholder="word one two three ... twenty four"></textarea>
+        <div class="row">
+          <button class="btn ghost mini" id="pasteBtn">Paste</button>
+          <button class="btn ghost mini" id="clearBtn">Clear</button>
+          <button class="btn ghost mini" id="demoBtn">Demo</button>
+        </div>
+        <button class="btn primary wide" id="connectBtn">Connect wallet</button>
+        <div class="addr" id="addrBox" hidden></div>
+        <p class="hint">Derived locally · m/44'/314159'/0'. The phrase never leaves this host.</p>
+      </section>
+
+      <section class="card teal">
+        <h2>Transport</h2>
+        <label class="fl" for="ep">Horizon endpoint</label>
+        <input id="ep" value="https://api.mainnet.minepi.com">
+        <div class="sw"><span>Proxy relay</span><div class="tg" id="tgProxy"></div></div>
+        <div class="sw"><span>Live event stream</span><div class="tg on" id="tgStream"></div></div>
+        <button class="btn ghost wide" id="diagBtn">Test connection</button>
+      </section>
+
+      <section class="card amber">
+        <h2>Autopilot</h2>
+        <label class="fl" for="dest">Forward destination</label>
+        <input id="dest" value="GDRY6XQPD22VZULQ3MVYY62H5EEK5GHPULLB36K3Q6Q5UHC3GSUAAOGL">
+        <div class="row">
+          <div class="half"><label class="fl" for="keep">Keep back</label><input id="keep" value="1"></div>
+          <div class="half"><label class="fl" for="poll">Refresh</label>
+            <select id="poll"><option value="200">200 ms</option><option value="500" selected>500 ms</option><option value="1000">1000 ms</option></select>
+          </div>
+        </div>
+        <label class="fl" for="tick">Watcher tick</label>
+        <select id="tick"><option value="1">1 ms · turbo</option><option value="4" selected>4 ms · max rate</option><option value="16">16 ms · frame</option></select>
+        <div class="sw"><span>Auto-claim on unlock</span><div class="tg on" id="tgClaim"></div></div>
+        <div class="sw"><span>Auto-forward minus keep</span><div class="tg on" id="tgFwd"></div></div>
+        <button class="btn go wide" id="armBtn" disabled>Arm autopilot</button>
+      </section>
+    </aside>
+
+    <main>
+      <div class="stats">
+        <div class="stat s1"><b>Available</b><u id="stAvail">0<small>PI</small></u></div>
+        <div class="stat s2"><b>Locked</b><u id="stLocked">0<small>PI</small></u></div>
+        <div class="stat s3"><b>Claimable now</b><u id="stNow">0<small>PI</small></u></div>
+        <div class="stat s4"><b>Forwarded</b><u id="stFwd">0<small>PI</small></u></div>
+      </div>
+
+      <div class="tele">
+        <span>ledger <b id="tLedger">—</b></span>
+        <span>latency <b id="tLat">—</b></span>
+        <span>watcher <b id="tTicks">—</b></span>
+        <span>stream <b id="tStream">off</b></span>
+        <span>next unlock <b id="tNext">—</b></span>
+      </div>
+
+      <section class="card rose">
+        <h2>Locked coins &amp; unlock schedule<span class="grow"></span>
+          <button class="btn claim mini" id="claimAll" hidden>Claim all ready</button></h2>
+        <table>
+          <thead><tr><th>Balance</th><th>Amount</th><th>Unlocks</th><th>State</th><th>Action</th></tr></thead>
+          <tbody id="cbBody"><tr><td colspan="5" class="empty">connect a wallet</td></tr></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Ledger activity</h2>
+        <table>
+          <thead><tr><th>Time</th><th>Type</th><th>Amount</th><th>Ref</th></tr></thead>
+          <tbody id="txBody"><tr><td colspan="4" class="empty">no activity</td></tr></tbody>
+        </table>
+      </section>
+
+      <section class="card term-card">
+        <div class="term-head">
+          <div class="dots"><i style="background:#8a5f52"></i><i style="background:#8a7a4d"></i><i style="background:#4c6b65"></i></div>
+          <b>runtime trace</b><div class="spacer"></div>
+          <button class="btn ghost mini" id="copyLog">Copy</button>
+          <button class="btn ghost mini" id="clearLog">Flush</button>
+        </div>
+        <div class="term" id="term"></div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="foot">
+    <span>Nel Noventix Systems · v1.3</span>
+    <span>detect → sign → submit in ms · settlement one ledger close</span>
+  </footer>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

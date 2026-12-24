@@ -1,0 +1,22 @@
+{
+  "name": "nel-noventix-systems",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "serve": "node server/index.js",
+    "headless": "node server/headless.js",
+    "start": "npm run build && npm run serve"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}
