@@ -2,26 +2,26 @@ import { deriveKeypair, decodeAddress } from '../core/keys.js';
 import { createBridge } from './bridge.js';
 
 const $ = id => document.getElementById(id);
-let serverMode = false;
+let horizonRelay = false;
 let bridge = null, wallet = null, monitoring = false, state = { cbs: [] };
 let ticks = 0, started = Date.now(), armed = false;
 
 async function detectServerMode() {
   const apiBase = $('backendUrl').value.trim().replace(/\/+$/, '');
   if (!apiBase) {
-    serverMode = false;
+    horizonRelay = false;
     return false;
   }
   try {
     const r = await fetch(apiBase + '/api/health', { cache: 'no-store' });
     const health = await r.json();
-    serverMode = r.ok && health.ready === true;
-    if (!serverMode) throw new Error(health.error || 'backend is not ready');
+    horizonRelay = r.ok && health.ready === true && health.mode === 'stateless-horizon-relay';
+    if (!horizonRelay) throw new Error(health.error || 'Horizon relay is not ready');
   } catch {
-    serverMode = false;
+    horizonRelay = false;
     throw new Error('backend unavailable or not configured');
   }
-  return serverMode;
+  return horizonRelay;
 }
 
 const fmt = n => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: (n % 1) ? 2 : 0, maximumFractionDigits: 5 });
@@ -91,7 +91,6 @@ async function connect() {
   const phrase = $('phrase').value.trim().replace(/\s+/g, ' ').toLowerCase();
   if (!phrase) return log('warn', 'passphrase required');
   if (phrase.split(' ').length !== 24) return log('warn', '24-word passphrase required');
-  if (serverMode && !$('apiToken').value.trim()) return log('warn', 'backend access token required');
   const dest = $('dest').value.trim().toUpperCase();
   try { decodeAddress(dest); } catch (e) { return log('err', e.message); }
 
@@ -102,12 +101,7 @@ async function connect() {
   $('addrBox').textContent = keys.address;
   wallet = { keys, phrase };
 
-  bridge = createBridge({
-    serverMode,
-    apiBase: $('backendUrl').value.trim().replace(/\/+$/, ''),
-    apiToken: $('apiToken').value.trim(),
-    onEvent
-  });
+  bridge = createBridge({ onEvent });
   $('armBtn').disabled = false;
   $('connectBtn').textContent = 'Disconnect';
   log('ok', 'wallet ready · monitoring paused until Start autopilot');
@@ -120,7 +114,9 @@ async function startMonitoring() {
 
   await bridge.start({
     ...wallet,
-    endpoint: $('ep').value.trim(),
+    endpoint: horizonRelay
+      ? $('backendUrl').value.trim().replace(/\/+$/, '') + '/api/horizon'
+      : $('ep').value.trim(),
     proxy: $('tgProxy').classList.contains('on'),
     dest,
     keep: parseFloat($('keep').value) || 1,
@@ -180,6 +176,6 @@ setInterval(() => { $('tTicks').textContent = monitoring && ticks ? ticks + '/s'
 setInterval(() => { if (monitoring) { ticks++; render(); } }, 4);
 
 detectServerMode().then(mode => {
-  log('info', 'console online · ' + (mode ? 'served mode' : 'local mode'));
+  log('info', 'console online · ' + (mode ? 'Vercel Horizon relay ready' : 'direct Horizon mode'));
 }).catch(e => log('warn', e.message));
 render();

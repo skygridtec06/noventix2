@@ -18,19 +18,14 @@ This is the only mode that is genuinely 24/7.
 engine running server-side and the browser attached to it over SSE. The tab can
 close and the autopilot keeps going.
 
-**Vercel** — `npm run build` creates a static deployment in `dist`. With no
-backend URL configured, Vercel serves the UI and the browser runs the engine
-after **Start autopilot** is pressed. Vercel does not run the watcher itself;
-the browser must stay open.
+**Vercel** — `npm run build` creates a static deployment in `dist`. The browser
+runs the engine after **Start autopilot** is pressed; Vercel does not run the
+watcher itself, so the browser tab must stay open. The optional backend project
+deployed from `server/` is a stateless, fixed-upstream Pi Horizon relay; it
+does not hold wallet keys or run a watcher.
 
-The UI can use a separate persistent backend by setting its backend URL in the
-Transport panel. Configure the backend with a strong `API_TOKEN` and set
-`FRONTEND_ORIGIN` to the exact deployed UI origin. Enter the token in the UI
-when connecting; do not put it in a `VITE_` variable or commit it. The backend
-uses `BACKEND_ONLY=true` when deployed separately. Deploy the repository root
-because the backend imports shared modules from `core/`; `npm start` starts the
-service. Wallet keys are held in backend process memory and are not written to
-disk.
+The Transport panel defaults to `https://nel-noventix-backend.vercel.app` for
+the relay. Wallet derivation and transaction signing remain in the browser.
 
 ## Setup
 

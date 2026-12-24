@@ -1,0 +1,8 @@
+{
+  "name": "nel-noventix-horizon-relay",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}

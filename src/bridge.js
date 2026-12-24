@@ -1,4 +1,4 @@
-export function createBridge({ serverMode, apiBase = '', apiToken = '', onEvent }) {
+export function createBridge({ serverMode = false, onEvent }) {
   if (!serverMode) {
     let engine = null;
     return {
