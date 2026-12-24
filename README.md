@@ -24,8 +24,9 @@ watcher itself, so the browser tab must stay open. The optional backend project
 deployed from `server/` is a stateless, fixed-upstream Pi Horizon relay; it
 does not hold wallet keys or run a watcher.
 
-The Transport panel defaults to `https://nel-noventix-backend.vercel.app` for
-the relay. Wallet derivation and transaction signing remain in the browser.
+For local development, leave **Optional Horizon relay** blank to call the
+configured Horizon endpoint directly. The passphrase and signing stay in the
+browser, and balance polling begins only after **Start autopilot**.
 
 ## Setup
 
