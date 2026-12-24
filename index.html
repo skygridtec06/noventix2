@@ -34,11 +34,15 @@
         </div>
         <button class="btn primary wide" id="connectBtn">Connect wallet</button>
         <div class="addr" id="addrBox" hidden></div>
-        <p class="hint">Derived locally · m/44'/314159'/0'. The phrase never leaves this host.</p>
+        <p class="hint">Local mode keeps the phrase in this browser. Backend mode sends it over HTTPS and holds it in backend memory.</p>
       </section>
 
       <section class="card teal">
         <h2>Transport</h2>
+        <label class="fl" for="backendUrl">Persistent backend URL</label>
+        <input id="backendUrl" type="url" placeholder="https://your-service.up.railway.app" autocomplete="url">
+        <label class="fl" for="apiToken">Backend access token</label>
+        <input id="apiToken" type="password" placeholder="Enter your private API token" autocomplete="off">
         <label class="fl" for="ep">Horizon endpoint</label>
         <input id="ep" value="https://api.mainnet.minepi.com">
         <div class="sw"><span>Proxy relay</span><div class="tg" id="tgProxy"></div></div>

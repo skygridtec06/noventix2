@@ -21,6 +21,15 @@ the browser-mode UI. It cannot keep a wallet watcher process warm between
 requests, so use `npm start` on a persistent host or `npm run headless` for
 24/7 autopilot behavior.
 
+The UI can use a separate persistent backend by setting its backend URL in the
+Transport panel. Configure the backend with a strong `API_TOKEN` and set
+`FRONTEND_ORIGIN` to the exact deployed UI origin. Enter the token in the UI
+when connecting; do not put it in a `VITE_` variable or commit it. The backend
+uses `BACKEND_ONLY=true` when deployed separately. Deploy the repository root
+because the backend imports shared modules from `core/`; `npm start` starts the
+service. Wallet keys are held in backend process memory and are not written to
+disk.
+
 ## Setup
 
     npm install

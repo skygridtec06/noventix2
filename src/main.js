@@ -6,11 +6,15 @@ let serverMode = false;
 let bridge = null, state = { cbs: [] }, ticks = 0, started = Date.now(), armed = false;
 
 async function detectServerMode() {
+  const apiBase = $('backendUrl').value.trim().replace(/\/+$/, '');
   try {
-    const r = await fetch('/api/health', { cache: 'no-store' });
-    serverMode = r.ok;
+    const r = await fetch((apiBase || '') + '/api/health', { cache: 'no-store' });
+    const health = await r.json();
+    serverMode = r.ok && (!apiBase || health.ready === true);
+    if (apiBase && !serverMode) throw new Error(health.error || 'backend is not ready');
   } catch {
     serverMode = false;
+    if (apiBase) throw new Error('backend unavailable or not configured');
   }
   return serverMode;
 }
@@ -77,10 +81,11 @@ function onEvent(ev) {
 }
 
 async function connect() {
-  await detectServerMode();
+  try { await detectServerMode(); } catch (e) { return log('err', e.message); }
   const phrase = $('phrase').value.trim().replace(/\s+/g, ' ').toLowerCase();
   if (!phrase) return log('warn', 'passphrase required');
   if (phrase.split(' ').length !== 24) return log('warn', '24-word passphrase required');
+  if (serverMode && !$('apiToken').value.trim()) return log('warn', 'backend access token required');
   const dest = $('dest').value.trim().toUpperCase();
   try { decodeAddress(dest); } catch (e) { return log('err', e.message); }
 
@@ -90,7 +95,12 @@ async function connect() {
   $('addrBox').hidden = false;
   $('addrBox').textContent = keys.address;
 
-  bridge = createBridge({ serverMode, onEvent });
+  bridge = createBridge({
+    serverMode,
+    apiBase: $('backendUrl').value.trim().replace(/\/+$/, ''),
+    apiToken: $('apiToken').value.trim(),
+    onEvent
+  });
   await bridge.start({
     keys, phrase, endpoint: $('ep').value.trim(), proxy: $('tgProxy').classList.contains('on'),
     dest, keep: parseFloat($('keep').value) || 1,
@@ -142,7 +152,9 @@ setInterval(() => {
 setInterval(() => { $('tTicks').textContent = ticks ? ticks + '/s' : '—'; ticks = 0; }, 1000);
 setInterval(() => { ticks++; if (state.cbs) render(); }, 4);
 
+const configuredBackend = import.meta.env.VITE_BACKEND_URL;
+if (configuredBackend) $('backendUrl').value = configuredBackend;
 detectServerMode().then(mode => {
   log('info', 'console online · ' + (mode ? 'served mode' : 'local mode'));
-});
+}).catch(e => log('warn', e.message));
 render();

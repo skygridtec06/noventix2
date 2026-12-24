@@ -1,4 +1,4 @@
-export function createBridge({ serverMode, onEvent }) {
+export function createBridge({ serverMode, apiBase = '', apiToken = '', onEvent }) {
   if (!serverMode) {
     let engine = null;
     return {
@@ -36,34 +36,70 @@ export function createBridge({ serverMode, onEvent }) {
     };
   }
 
-  const post = (path, body) => fetch(path, {
+  const apiUrl = path => apiBase + path;
+  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiToken };
+  const post = (path, body) => fetch(apiUrl(path), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body || {})
   }).then(async r => {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || 'HTTP ' + r.status);
     return data;
   });
+  const action = (path, body) => post(path, body).catch(e => {
+    onEvent({ type: 'log', level: 'err', message: 'backend request · ' + e.message });
+  });
 
-  let es = null;
+  let eventAbort = null;
+  async function listenEvents() {
+    while (eventAbort && !eventAbort.signal.aborted) {
+      try {
+        const response = await fetch(apiUrl('/api/events'), {
+          headers: { Authorization: 'Bearer ' + apiToken },
+          signal: eventAbort.signal
+        });
+        if (!response.ok || !response.body) throw new Error('event stream HTTP ' + response.status);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const blocks = buffer.split(/\r?\n\r?\n/);
+          buffer = blocks.pop();
+          for (const block of blocks) {
+            const data = block.split(/\r?\n/).filter(line => line.startsWith('data:'))
+              .map(line => line.slice(5).trim()).join('\n');
+            if (data) onEvent(JSON.parse(data));
+          }
+        }
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+        onEvent({ type: 'log', level: 'warn', message: 'event stream · ' + e.message + ' · reconnecting' });
+      }
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+  }
+
   return {
     mode: 'server',
     async start(opts) {
       await post('/api/key', { phrase: opts.phrase });
       await post('/api/config', { dest: opts.dest, keep: opts.keep, tickMs: opts.tickMs, pollMs: opts.pollMs });
-      es = new EventSource('/api/events');
-      es.onmessage = m => onEvent(JSON.parse(m.data));
+      eventAbort = new AbortController();
+      listenEvents();
     },
-    stop() { es?.close(); post('/api/stop'); },
-    arm: () => post('/api/arm'),
-    disarm: () => post('/api/disarm'),
-    claim: (id, m) => post('/api/claim', { id, manual: m }),
-    claimAll: () => post('/api/claim-all'),
-    setAutoClaim: v => post('/api/config', { autoClaim: v }),
-    setAutoForward: v => post('/api/config', { autoForward: v }),
-    setPoll: v => post('/api/config', { pollMs: v }),
-    setTick: v => post('/api/config', { tickMs: v }),
-    diagnose: () => post('/api/diagnose')
+    stop() { eventAbort?.abort(); return action('/api/stop'); },
+    arm: () => action('/api/arm'),
+    disarm: () => action('/api/disarm'),
+    claim: (id, m) => action('/api/claim', { id, manual: m }),
+    claimAll: () => action('/api/claim-all'),
+    setAutoClaim: v => action('/api/config', { autoClaim: v }),
+    setAutoForward: v => action('/api/config', { autoForward: v }),
+    setPoll: v => action('/api/config', { pollMs: v }),
+    setTick: v => action('/api/config', { tickMs: v }),
+    diagnose: () => action('/api/diagnose')
   };
 }
