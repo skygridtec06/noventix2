@@ -7,7 +7,9 @@ destination.
 ## Two modes
 
 **Browser** — `npm run dev`. The passphrase stays in the page, signing happens
-locally with WebCrypto. Only alive while the tab is open.
+locally with WebCrypto. Connecting derives the wallet but does not start
+balance polling; press **Start autopilot** to begin watching. Only alive while
+the tab is open.
 
 **Headless** — `npm run headless`. Same engine, runs in Node with no browser.
 This is the only mode that is genuinely 24/7.
@@ -16,10 +18,10 @@ This is the only mode that is genuinely 24/7.
 engine running server-side and the browser attached to it over SSE. The tab can
 close and the autopilot keeps going.
 
-**Vercel** — `npm run build` creates a static deployment in `dist`. Vercel runs
-the browser-mode UI. It cannot keep a wallet watcher process warm between
-requests, so use `npm start` on a persistent host or `npm run headless` for
-24/7 autopilot behavior.
+**Vercel** — `npm run build` creates a static deployment in `dist`. With no
+backend URL configured, Vercel serves the UI and the browser runs the engine
+after **Start autopilot** is pressed. Vercel does not run the watcher itself;
+the browser must stay open.
 
 The UI can use a separate persistent backend by setting its backend URL in the
 Transport panel. Configure the backend with a strong `API_TOKEN` and set

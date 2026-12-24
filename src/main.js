@@ -3,18 +3,23 @@ import { createBridge } from './bridge.js';
 
 const $ = id => document.getElementById(id);
 let serverMode = false;
-let bridge = null, state = { cbs: [] }, ticks = 0, started = Date.now(), armed = false;
+let bridge = null, wallet = null, monitoring = false, state = { cbs: [] };
+let ticks = 0, started = Date.now(), armed = false;
 
 async function detectServerMode() {
   const apiBase = $('backendUrl').value.trim().replace(/\/+$/, '');
+  if (!apiBase) {
+    serverMode = false;
+    return false;
+  }
   try {
-    const r = await fetch((apiBase || '') + '/api/health', { cache: 'no-store' });
+    const r = await fetch(apiBase + '/api/health', { cache: 'no-store' });
     const health = await r.json();
-    serverMode = r.ok && (!apiBase || health.ready === true);
-    if (apiBase && !serverMode) throw new Error(health.error || 'backend is not ready');
+    serverMode = r.ok && health.ready === true;
+    if (!serverMode) throw new Error(health.error || 'backend is not ready');
   } catch {
     serverMode = false;
-    if (apiBase) throw new Error('backend unavailable or not configured');
+    throw new Error('backend unavailable or not configured');
   }
   return serverMode;
 }
@@ -50,10 +55,11 @@ function render() {
   $('tLat').textContent = state.latency != null ? state.latency + ' ms' : '—';
   $('armPill').className = 'pill' + (armed ? ' armed' : '');
   $('armPill').innerHTML = '<span class="dot"></span>' + (armed ? 'armed' : 'disarmed');
-  $('netPill').className = 'pill' + (bridge ? ' live' : '');
-  $('netPill').innerHTML = '<span class="dot"></span>' + (bridge ? (bridge.mode === 'server' ? 'served' : 'local') : 'offline');
-  $('armBtn').textContent = armed ? 'Disarm autopilot' : 'Arm autopilot';
-  $('armBtn').className = 'btn wide ' + (armed ? 'stop' : 'go');
+  $('netPill').className = 'pill' + (monitoring ? ' live' : '');
+  $('netPill').innerHTML = '<span class="dot"></span>' +
+    (monitoring ? (bridge?.mode === 'server' ? 'served' : 'local') : bridge ? 'ready' : 'offline');
+  $('armBtn').textContent = !monitoring ? 'Start autopilot' : armed ? 'Disarm autopilot' : 'Arm autopilot';
+  $('armBtn').className = 'btn wide ' + (monitoring && armed ? 'stop' : 'go');
 
   const now = Date.now() / 1000;
   const list = state.cbs || [];
@@ -94,6 +100,7 @@ async function connect() {
   log('ok', 'address ' + keys.address);
   $('addrBox').hidden = false;
   $('addrBox').textContent = keys.address;
+  wallet = { keys, phrase };
 
   bridge = createBridge({
     serverMode,
@@ -101,27 +108,47 @@ async function connect() {
     apiToken: $('apiToken').value.trim(),
     onEvent
   });
-  await bridge.start({
-    keys, phrase, endpoint: $('ep').value.trim(), proxy: $('tgProxy').classList.contains('on'),
-    dest, keep: parseFloat($('keep').value) || 1,
-    tickMs: Number($('tick').value), pollMs: Number($('poll').value)
-  });
   $('armBtn').disabled = false;
   $('connectBtn').textContent = 'Disconnect';
-  log('ok', 'bound · watcher ' + $('tick').value + ' ms');
+  log('ok', 'wallet ready · monitoring paused until Start autopilot');
+  render();
+}
+
+async function startMonitoring() {
+  const dest = $('dest').value.trim().toUpperCase();
+  try { decodeAddress(dest); } catch (e) { return log('err', e.message); }
+
+  await bridge.start({
+    ...wallet,
+    endpoint: $('ep').value.trim(),
+    proxy: $('tgProxy').classList.contains('on'),
+    dest,
+    keep: parseFloat($('keep').value) || 1,
+    tickMs: Number($('tick').value),
+    pollMs: Number($('poll').value)
+  });
+  bridge.setAutoClaim($('tgClaim').classList.contains('on'));
+  bridge.setAutoForward($('tgFwd').classList.contains('on'));
+  monitoring = true;
+  bridge.arm();
+  log('ok', 'monitoring started · watcher ' + $('tick').value + ' ms');
   render();
 }
 
 $('connectBtn').onclick = async () => {
   if (bridge) {
-    bridge.stop(); bridge = null; state = { cbs: [] }; armed = false;
+    bridge.stop(); bridge = null; wallet = null; monitoring = false; state = { cbs: [] }; armed = false;
     $('armBtn').disabled = true; $('connectBtn').textContent = 'Connect wallet'; render();
     return log('warn', 'unbound');
   }
   try { await connect(); } catch (e) { log('err', 'connect failed · ' + e.message); }
 };
-$('armBtn').onclick = () => {
+$('armBtn').onclick = async () => {
   if (!bridge) return;
+  if (!monitoring) {
+    try { await startMonitoring(); } catch (e) { log('err', 'start failed · ' + e.message); }
+    return;
+  }
   armed ? bridge.disarm() : bridge.arm();
 };
 $('cbBody').addEventListener('click', e => {
@@ -137,23 +164,21 @@ $('demoBtn').onclick = () => {
 };
 $('copyLog').onclick = () => navigator.clipboard.writeText(term.innerText);
 $('clearLog').onclick = () => { term.innerHTML = ''; };
-$('diagBtn').onclick = () => bridge?.diagnose();
+$('diagBtn').onclick = () => monitoring ? bridge?.diagnose() : log('warn', 'start monitoring first');
 $('tgProxy').onclick = e => e.target.classList.toggle('on');
 $('tgStream').onclick = e => e.target.classList.toggle('on');
-$('tgClaim').onclick = e => { e.target.classList.toggle('on'); bridge?.setAutoClaim(e.target.classList.contains('on')); };
-$('tgFwd').onclick = e => { e.target.classList.toggle('on'); bridge?.setAutoForward(e.target.classList.contains('on')); };
-$('poll').onchange = e => bridge?.setPoll(Number(e.target.value));
-$('tick').onchange = e => bridge?.setTick(Number(e.target.value));
+$('tgClaim').onclick = e => { e.target.classList.toggle('on'); if (monitoring) bridge?.setAutoClaim(e.target.classList.contains('on')); };
+$('tgFwd').onclick = e => { e.target.classList.toggle('on'); if (monitoring) bridge?.setAutoForward(e.target.classList.contains('on')); };
+$('poll').onchange = e => { if (monitoring) bridge?.setPoll(Number(e.target.value)); };
+$('tick').onchange = e => { if (monitoring) bridge?.setTick(Number(e.target.value)); };
 
 setInterval(() => {
   const d = Math.floor((Date.now() - started) / 1000);
   $('uptime').textContent = [d / 3600, (d % 3600) / 60, d % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
 }, 1000);
-setInterval(() => { $('tTicks').textContent = ticks ? ticks + '/s' : '—'; ticks = 0; }, 1000);
-setInterval(() => { ticks++; if (state.cbs) render(); }, 4);
+setInterval(() => { $('tTicks').textContent = monitoring && ticks ? ticks + '/s' : '—'; ticks = 0; }, 1000);
+setInterval(() => { if (monitoring) { ticks++; render(); } }, 4);
 
-const configuredBackend = import.meta.env.VITE_BACKEND_URL;
-if (configuredBackend) $('backendUrl').value = configuredBackend;
 detectServerMode().then(mode => {
   log('info', 'console online · ' + (mode ? 'served mode' : 'local mode'));
 }).catch(e => log('warn', e.message));
